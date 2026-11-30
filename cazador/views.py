@@ -35,6 +35,13 @@ def abrir_cofre(request):
 
 
 @require_POST
+def abrir_cofre_pk(request, pk):
+    """Abre un cofre de semana o de portal y pinta su botin en su sitio."""
+    cofre = services.abrir_cofre_por_pk(pk)
+    return render(request, "cazador/_cofre_extra.html", {"c": cofre, "recien_abierto": cofre is not None})
+
+
+@require_POST
 def equipar_titulo(request):
     try:
         services.equipar_titulo(request.POST.get("clave", ""))
@@ -109,6 +116,17 @@ def entrar_portal(request, pk):
 
     try:
         portales.entrar(pk)
+    except (ValueError, portales.Portal.DoesNotExist) as exc:
+        return HttpResponseBadRequest(str(exc))
+    return redirect("core:index")
+
+
+@require_POST
+def usar_llave(request, pk):
+    from . import portales
+
+    try:
+        portales.usar_llave(pk)
     except (ValueError, portales.Portal.DoesNotExist) as exc:
         return HttpResponseBadRequest(str(exc))
     return redirect("core:index")

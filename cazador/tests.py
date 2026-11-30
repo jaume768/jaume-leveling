@@ -128,13 +128,10 @@ class TestCofre:
         ficha.save()
         Cofre.objects.create(fecha=LUNES)
 
-        class SoloFragmentos(random.Random):
-            def choices(self, poblacion, weights=None, k=1):
-                return ["fragmento"]
-
-        services.abrir_cofre(LUNES, rng=SoloFragmentos())
+        cofre = services.abrir_cofre(LUNES, rng=random.Random(3), botin="runas")
+        runas = {"comun": 1, "raro": 2, "epico": 3, "legendario": 4}[cofre.rareza]
         assert services.escudos_disponibles() == 1
-        assert Cazador.get().fragmentos == 0
+        assert Cazador.get().fragmentos == 4 + runas - 5
 
 
 @pytest.mark.django_db

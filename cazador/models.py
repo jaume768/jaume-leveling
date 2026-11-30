@@ -14,6 +14,7 @@ class Cazador(models.Model):
     titulo_equipado = models.CharField("titulo equipado", max_length=60, blank=True)
     marco = models.CharField("marco equipado", max_length=30, default="sistema")
     fragmentos = models.PositiveSmallIntegerField("fragmentos de runa", default=0)
+    llaves = models.PositiveSmallIntegerField("llaves de portal", default=0)
 
     class Meta:
         verbose_name = "cazador"
@@ -77,6 +78,7 @@ class Logro(models.Model):
         TITULO = "TITULO", "Titulo"
         HABILIDAD = "HABILIDAD", "Habilidad"
         MARCO = "MARCO", "Marco"
+        RELIQUIA = "RELIQUIA", "Reliquia"
 
     tipo = models.CharField("tipo", max_length=12, choices=Tipo.choices)
     clave = models.SlugField("clave", max_length=60)
@@ -94,21 +96,45 @@ class Logro(models.Model):
 
 
 class Cofre(models.Model):
-    """Cofre del dia: se gana cerrando todas las diarias y se abre una vez."""
+    """Cofre: del dia (todas las diarias), de la semana perfecta o de un portal."""
 
-    fecha = models.DateField("fecha", unique=True)
+    class Origen(models.TextChoices):
+        DIARIO = "DIARIO", "Cofre diario"
+        SEMANAL = "SEMANAL", "Cofre de la semana perfecta"
+        PORTAL = "PORTAL", "Cofre de portal"
+
+    fecha = models.DateField("fecha")
+    origen = models.CharField("origen", max_length=8, choices=Origen.choices, default=Origen.DIARIO)
+    # Rareza minima garantizada; al abrirlo se tira y nunca baja de aqui.
+    rareza_minima = models.CharField("rareza minima", max_length=10, default="comun")
+    rareza = models.CharField("rareza", max_length=10, blank=True)
+    # Idempotencia: "dia:2026-11-30", "semana:2026-11-28", "portal:12".
+    clave = models.CharField("clave", max_length=40, null=True, blank=True, unique=True)
     abierto = models.BooleanField("abierto", default=False)
     tipo = models.CharField("tipo de botin", max_length=20, blank=True)
     titulo = models.CharField("botin", max_length=160, blank=True)
     texto = models.TextField("texto", blank=True)
 
     class Meta:
-        verbose_name = "cofre diario"
-        verbose_name_plural = "cofres diarios"
-        ordering = ["-fecha"]
+        verbose_name = "cofre"
+        verbose_name_plural = "cofres"
+        ordering = ["-fecha", "-pk"]
 
     def __str__(self):
-        return f"Cofre {self.fecha}"
+        return f"{self.get_origen_display()} {self.fecha}"
+
+    def _rareza(self, campo: str) -> str:
+        from .cofres import RAREZAS
+
+        return RAREZAS.get(self.rareza or self.rareza_minima or "comun", RAREZAS["comun"])[campo]
+
+    @property
+    def rareza_nombre(self) -> str:
+        return self._rareza("nombre")
+
+    @property
+    def rareza_color(self) -> str:
+        return self._rareza("color")
 
 
 class Escudo(models.Model):
@@ -184,6 +210,11 @@ class HitoAtributo(models.Model):
 class Portal(models.Model):
     """Portal semanal: un reto de 7 dias con botin. Cada lunes se abren tres."""
 
+    class Variante(models.TextChoices):
+        NORMAL = "NORMAL", "Normal"
+        ROJO = "ROJO", "Portal rojo"
+        DORADO = "DORADO", "Portal dorado"
+
     class Estado(models.TextChoices):
         OFRECIDO = "OFRECIDO", "Ofrecido"
         ABIERTO = "ABIERTO", "Abierto"
@@ -199,6 +230,8 @@ class Portal(models.Model):
     descripcion = models.CharField("descripcion", max_length=255)
     objetivo = models.PositiveIntegerField("objetivo")
     estado = models.CharField("estado", max_length=12, choices=Estado.choices, default=Estado.OFRECIDO)
+    variante = models.CharField("variante", max_length=8, choices=Variante.choices, default=Variante.NORMAL)
+    con_llave = models.BooleanField("abierto con llave", default=False)
     botin = models.CharField("botin", max_length=255, blank=True)
     cerrado = models.DateField("cerrado", null=True, blank=True)
 

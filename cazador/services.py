@@ -261,6 +261,13 @@ def cerrar_dia(dia: dt.date) -> list[str]:
             anio, semana, _ = dia.isocalendar()
             if ganar_escudo(f"Semana perfecta {anio}-S{semana:02d}", dia):
                 hechos.append("escudo ganado por semana perfecta")
+            from . import cofres
+
+            cofres.ganar(Cofre.Origen.SEMANAL, dia, f"semana:{dia.isoformat()}",
+                         cofres.MINIMO_SEMANAL,
+                         aviso=("Cofre de la semana perfecta",
+                                "Cinco días de cinco. Cofre raro o mejor esperando en Hoy."))
+            hechos.append("cofre de la semana perfecta")
 
     hechos += [f"logro: {n}" for n in revisar_logros(dia)]
     return hechos
@@ -297,7 +304,9 @@ def tras_mision(fecha: dt.date | None = None) -> None:
 
     fecha = fecha or timezone.localdate()
     if estado_diarias(fecha)["completas"]:
-        Cofre.objects.get_or_create(fecha=fecha)
+        from . import cofres
+
+        cofres.ganar(Cofre.Origen.DIARIO, fecha, f"dia:{fecha.isoformat()}")
         avisar(
             Aviso.Tipo.COFRE,
             "Misión diaria completada",
@@ -318,12 +327,13 @@ MARCOS = {
     "carmesi": {"nombre": "Carmesí", "color": "#ff4d6d"},
     "oro": {"nombre": "Oro", "color": "#fbbf24"},
     "sombra": {"nombre": "Sombra", "color": "#8b5cf6"},
+    "ambar": {"nombre": "Ámbar", "color": "#f59e0b"},
+    "coral": {"nombre": "Coral", "color": "#fb7185"},
+    "aurora": {"nombre": "Aurora", "color": "#2dd4bf"},
+    "obsidiana": {"nombre": "Obsidiana", "color": "#94a3b8"},
+    "rubi": {"nombre": "Rubí", "color": "#e11d48"},
 }
 MARCO_INICIAL = "sistema"
-
-# Probabilidades del botin: pagina del Codice, fragmento de runa o marco.
-PESOS_BOTIN = (("codice", 45), ("fragmento", 40), ("marco", 15))
-
 
 def marcos_desbloqueados() -> set[str]:
     claves = set(Logro.objects.filter(tipo=Logro.Tipo.MARCO).values_list("clave", flat=True))
@@ -332,63 +342,28 @@ def marcos_desbloqueados() -> set[str]:
 
 def cofre_de_hoy(fecha: dt.date | None = None) -> dict:
     fecha = fecha or timezone.localdate()
-    cofre = Cofre.objects.filter(fecha=fecha).first()
+    cofre = Cofre.objects.filter(fecha=fecha, origen=Cofre.Origen.DIARIO).first()
     return {"cofre": cofre, "disponible": bool(cofre and not cofre.abierto)}
 
 
-def _elegir_botin(rng: random.Random) -> str:
-    tipos = [t for t, _ in PESOS_BOTIN]
-    pesos = [p for _, p in PESOS_BOTIN]
-    if not set(MARCOS) - marcos_desbloqueados():
-        i = tipos.index("marco")
-        tipos.pop(i)
-        pesos.pop(i)
-    return rng.choices(tipos, weights=pesos, k=1)[0]
+def abrir_cofre(fecha: dt.date | None = None, rng: random.Random | None = None,
+                botin: str | None = None) -> Cofre | None:
+    """Abre el cofre diario de `fecha`. None si no hay cofre que abrir."""
+    from . import cofres
 
-
-@transaction.atomic
-def abrir_cofre(fecha: dt.date | None = None, rng: random.Random | None = None) -> Cofre | None:
-    """Abre el cofre de hoy y reparte el botin. None si no hay cofre que abrir."""
     fecha = fecha or timezone.localdate()
-    rng = rng or random.Random()
-    cofre = Cofre.objects.select_for_update().filter(fecha=fecha, abierto=False).first()
+    cofre = Cofre.objects.filter(fecha=fecha, origen=Cofre.Origen.DIARIO, abierto=False).first()
     if cofre is None:
         return None
+    return cofres.abrir(cofre, fecha, rng, botin)
 
-    tipo = _elegir_botin(rng)
-    if tipo == "codice":
-        Maxim = apps.get_model("wisdom", "Maxim")
-        maxima = Maxim.objects.order_by("?").first()
-        if maxima is None:
-            tipo = "fragmento"
-        else:
-            cofre.titulo = f"Página del Códice · {maxima.titulo}"
-            cofre.texto = maxima.texto
-    if tipo == "marco":
-        libres = sorted(set(MARCOS) - marcos_desbloqueados())
-        clave = rng.choice(libres)
-        Logro.objects.get_or_create(tipo=Logro.Tipo.MARCO, clave=clave)
-        cofre.titulo = f"Marco «{MARCOS[clave]['nombre']}»"
-        cofre.texto = "Nuevo marco para tu ventana de Estado. Equípalo allí."
-    if tipo == "fragmento":
-        ficha = Cazador.get()
-        ficha.fragmentos += 1
-        cofre.titulo = "Fragmento de runa"
-        cofre.texto = (
-            f"Llevas {ficha.fragmentos}/{FRAGMENTOS_POR_ESCUDO}. "
-            f"Con {FRAGMENTOS_POR_ESCUDO} se forja un escudo de racha."
-        )
-        if ficha.fragmentos >= FRAGMENTOS_POR_ESCUDO and escudos_disponibles() < MAX_ESCUDOS:
-            ficha.fragmentos -= FRAGMENTOS_POR_ESCUDO
-            Escudo.objects.create(motivo=f"Forjado con runas ({fecha:%d/%m/%Y})", ganado=fecha)
-            cofre.texto = "¡Cinco fragmentos! La runa se ha forjado en un escudo de racha."
-        ficha.save(update_fields=["fragmentos"])
 
-    cofre.tipo = tipo
-    cofre.abierto = True
-    cofre.save()
-    revisar_logros(fecha)
-    return cofre
+def abrir_cofre_por_pk(pk: int, fecha: dt.date | None = None) -> Cofre | None:
+    """Abre un cofre de semana o de portal."""
+    from . import cofres
+
+    cofre = Cofre.objects.filter(pk=pk, abierto=False).first()
+    return cofres.abrir(cofre, fecha) if cofre else None
 
 
 # --- Ejercito de sombras ----------------------------------------------------------
@@ -485,6 +460,30 @@ def _portales_superados(dificultad: str | None = None) -> int:
     from . import portales
 
     return portales.superados(dificultad)
+
+
+def _reliquias() -> int:
+    from . import cofres
+
+    return len(cofres.reliquias_obtenidas())
+
+
+def _total_reliquias() -> int:
+    from . import cofres
+
+    return len(cofres.RELIQUIAS)
+
+
+def _rareza_completa(rareza: str) -> bool:
+    from . import cofres
+
+    return cofres.rareza_completa(rareza)
+
+
+def _portales_con_llave() -> int:
+    from .models import Portal
+
+    return Portal.objects.filter(con_llave=True).exclude(estado=Portal.Estado.DESCARTADO).count()
 
 
 def _hitos_reclamados() -> int:
@@ -626,6 +625,28 @@ TITULOS = [
      "como": "Superar 5 portales.", "cond": lambda: _portales_superados() >= 5},
     {"clave": "senor-de-las-mazmorras", "nombre": "Señor de las mazmorras",
      "como": "Superar un portal de rango A.", "cond": lambda: _portales_superados("A") >= 1},
+    # --- Cofres y reliquias ---
+    {"clave": "afortunado", "nombre": "Tocado por la suerte",
+     "como": "Abrir un cofre legendario.",
+     "cond": lambda: Cofre.objects.filter(abierto=True, rareza="legendario").exists()},
+    {"clave": "cazatesoros", "nombre": "Cazatesoros",
+     "como": "Abrir 50 cofres.", "cond": lambda: Cofre.objects.filter(abierto=True).count() >= 50},
+    {"clave": "anticuario", "nombre": "Anticuario",
+     "como": "Reunir 10 reliquias.", "cond": lambda: _reliquias() >= 10},
+    {"clave": "guardian-de-lo-epico", "nombre": "Guardián de lo épico",
+     "como": "Completar las reliquias épicas.", "cond": lambda: _rareza_completa("epico")},
+    {"clave": "conservador-del-museo", "nombre": "Conservador del museo",
+     "como": "Reunir todas las reliquias.", "cond": lambda: _reliquias() >= _total_reliquias()},
+    {"clave": "semana-redonda", "nombre": "Semana redonda",
+     "como": "Ganar un cofre de semana perfecta.",
+     "cond": lambda: Cofre.objects.filter(origen=Cofre.Origen.SEMANAL).exists()},
+    {"clave": "portador-de-llaves", "nombre": "Portador de llaves",
+     "como": "Entrar en un portal con una llave.",
+     "cond": lambda: _portales_con_llave() >= 1},
+    {"clave": "superviviente-del-portal-rojo", "nombre": "Superviviente del portal rojo",
+     "como": "Superar un portal rojo (rango S).", "cond": lambda: _portales_superados("S") >= 1},
+    {"clave": "monarca-de-los-portales", "nombre": "Monarca de los portales",
+     "como": "Superar 20 portales.", "cond": lambda: _portales_superados() >= 20},
     # --- Atributos ---
     {"clave": "primer-hito", "nombre": "Más fuerte que ayer",
      "como": "Reclamar tu primer +10 de atributo.", "cond": lambda: _hitos_reclamados() >= 1},
@@ -828,11 +849,18 @@ def contexto_hoy(fecha: dt.date | None = None) -> dict:
         "racha_en_juego": racha > 0 and not hecho_hoy and not _es_protegido(fecha),
         "racha_asegurada": hecho_hoy,
         "cofre": cofre_de_hoy(fecha),
+        "cofres_pendientes": _cofres_pendientes(),
         "zona_segura": _es_protegido(fecha),
         "cazador": Cazador.get(),
         "portales": _portales_contexto(fecha),
         "codice": frases_del_codice(fecha),
     }
+
+
+def _cofres_pendientes():
+    from . import cofres
+
+    return cofres.pendientes()
 
 
 def _portales_contexto(fecha):
@@ -871,7 +899,21 @@ def contexto_estado() -> dict:
         "mejor_racha": mejor_racha(),
         "escudos": escudos_disponibles(),
         "cofres_abiertos": Cofre.objects.filter(abierto=True).count(),
+        "cofres": _resumen_cofres(),
+        "reliquias": _coleccion(),
     }
+
+
+def _resumen_cofres():
+    from . import cofres
+
+    return cofres.resumen()
+
+
+def _coleccion():
+    from . import cofres
+
+    return cofres.coleccion()
 
 
 # --- Notificaciones al movil (Web Push) -------------------------------------------------

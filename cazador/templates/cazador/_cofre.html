@@ -1,7 +1,7 @@
 {% comment %}
   Cofre del dia. Recibe `cofre` = {"cofre": Cofre|None, "disponible": bool}.
   Se gana cerrando todas las diarias y se abre una vez; el boton reemplaza
-  este bloque entero con el botin.
+  este bloque entero con el botin y su rareza.
 {% endcomment %}
 <section id="cofre" class="ventana {% if cofre.disponible %}ventana-oro latido{% elif cofre.cofre.abierto %}ventana-oro{% endif %} p-4">
   <p class="ventana-titulo">Cofre diario</p>
@@ -17,7 +17,7 @@
       </span>
       <div class="min-w-0 flex-1">
         <p class="titular-sistema text-h4 text-warn">¡Misión diaria completada!</p>
-        <p class="text-caption text-ink-2">Botín al azar: página del Códice, fragmento de runa o un marco.</p>
+        <p class="text-caption text-ink-2">Común, raro, épico o legendario: tu racha sube la suerte. Dentro hay páginas del Códice, runas, reliquias, marcos, llaves o escudos.</p>
       </div>
     </div>
     <button type="button" class="btn-xp mt-4 w-full" style="--color-xp: var(--color-warn)"
@@ -25,16 +25,8 @@
       Abrir cofre
     </button>
   {% elif cofre.cofre.abierto %}
-    <div class="mt-3 text-center">
-      {% if recien_abierto %}<p class="text-caption uppercase tracking-[0.2em] text-warn">Has obtenido</p>{% endif %}
-      <p class="titular-sistema mt-1 text-h4 text-warn">{{ cofre.cofre.titulo }}</p>
-      {% if cofre.cofre.texto %}
-        <p class="mt-2 {% if cofre.cofre.tipo == 'codice' %}font-serif text-body italic text-ink{% else %}text-body-sm text-ink-2{% endif %}">
-          {% if cofre.cofre.tipo == 'codice' %}«{{ cofre.cofre.texto }}»{% else %}{{ cofre.cofre.texto }}{% endif %}
-        </p>
-      {% endif %}
-      <p class="mt-3 text-caption text-ink-3">Mañana, otro cofre.</p>
-    </div>
+    {% include "cazador/_botin.html" with c=cofre.cofre %}
+    <p class="mt-3 text-center text-caption text-ink-3">Mañana, otro cofre.</p>
   {% else %}
     <div class="mt-3 flex items-center gap-3 text-body-sm text-ink-3">
       <svg viewBox="0 0 80 64" class="h-10 w-12 shrink-0 opacity-50" aria-hidden="true">

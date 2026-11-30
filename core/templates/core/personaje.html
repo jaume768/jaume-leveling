@@ -467,6 +467,33 @@
       </ul>
     </section>
 
+    {# ================= Reliquias ================= #}
+    <section id="reliquias" class="ventana ventana-oro p-4 md:p-5">
+      <p class="ventana-titulo">Reliquias · {{ reliquias.tengo }}/{{ reliquias.total }}</p>
+      <p class="mt-3 text-body-sm text-ink-2">Salen de los cofres. Cuanto más rara la reliquia, más raro el cofre que la trae. Completar las épicas o la colección entera da título.</p>
+      {% for g in reliquias.grupos %}
+        <p class="mt-4 text-caption font-semibold" style="color: {{ g.color }}">{{ g.nombre }} · {{ g.tengo }}/{{ g.items|length }}</p>
+        <ul class="mt-2 grid gap-2 sm:grid-cols-2">
+          {% for r in g.items %}
+            <li class="rounded-sm border px-3 py-2.5 {% if r.tengo %}bg-surface-1{% else %}border-dashed border-line bg-surface-1/40{% endif %}"
+                {% if r.tengo %}style="border-color: {{ g.color }}"{% endif %}>
+              {% if r.tengo %}
+                <p class="text-body-sm font-semibold" style="color: {{ g.color }}">{{ r.nombre }}</p>
+                <p class="mt-0.5 text-caption italic text-ink-2">{{ r.texto }}</p>
+              {% else %}
+                <p class="text-body-sm text-ink-3/70">???</p>
+                <p class="mt-0.5 text-caption text-ink-3/60">Sale en cofres {{ g.plural }} o mejores.</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+      <p class="mt-4 text-caption text-ink-3">
+        Cofres abiertos:{% for r in cofres.por_rareza %} <span style="color: {{ r.color }}">{{ r.nombre }} {{ r.n }}</span>{% if not forloop.last %},{% endif %}{% endfor %}.
+        Llaves de portal: {{ cazador.llaves }}.
+      </p>
+    </section>
+
     {# ================= Ejercito de sombras ================= #}
     {% include "cazador/_sombras.html" %}
 
@@ -495,7 +522,7 @@
                 </button>
               </form>
             {% else %}
-              <span class="flex h-9 items-center gap-1.5 rounded-sm border border-dashed border-line px-2.5 text-caption text-ink-3/60" title="Se consigue en el cofre diario">
+              <span class="flex h-9 items-center gap-1.5 rounded-sm border border-dashed border-line px-2.5 text-caption text-ink-3/60" title="Sale en los cofres raros o mejores">
                 <span class="h-3 w-3 rounded-full bg-line"></span>???
               </span>
             {% endif %}
