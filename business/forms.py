@@ -5,7 +5,23 @@ El formulario de proyecto no bloquea un precio por debajo del suelo: lo encarece
 from django import forms
 
 from .models import Client, Deal, Invoice, Project
-from .services import suelo_precio
+from django.utils.html import format_html, format_html_join
+
+from .services import CANALES, suelo_precio
+
+
+class TextoConSugerencias(forms.TextInput):
+    """Texto libre con una lista de sugerencias (datalist) debajo."""
+
+    def __init__(self, opciones, attrs=None):
+        super().__init__(attrs)
+        self.opciones = list(opciones)
+
+    def render(self, name, value, attrs=None, renderer=None):
+        lista = f"{(attrs or {}).get('id') or name}-opciones"
+        html = super().render(name, value, {**(attrs or {}), "list": lista}, renderer)
+        opciones = format_html_join("", '<option value="{}">', ((o,) for o in self.opciones))
+        return format_html('{}<datalist id="{}">{}</datalist>', html, lista, opciones)
 
 CLASES_INPUT = (
     "w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm "
@@ -56,7 +72,7 @@ class DealForm(forms.ModelForm):
     class Meta:
         model = Deal
         fields = [
-            "negocio", "contacto", "canal", "sector", "estado", "valor_potencial",
+            "negocio", "contacto", "telefono", "canal", "sector", "estado", "valor_potencial",
             "fecha_primer_contacto", "ultimo_toque", "proximo_paso",
             "fecha_proximo_paso", "motivo_perdida", "client",
         ]
@@ -65,6 +81,7 @@ class DealForm(forms.ModelForm):
             "ultimo_toque": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "fecha_proximo_paso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "motivo_perdida": forms.Textarea(attrs={"rows": 2}),
+            "canal": TextoConSugerencias(CANALES),
         }
 
     def __init__(self, *args, **kwargs):
@@ -82,7 +99,7 @@ class DealDatosForm(forms.ModelForm):
     class Meta:
         model = Deal
         fields = [
-            "negocio", "contacto", "canal", "sector", "valor_potencial",
+            "negocio", "contacto", "telefono", "canal", "sector", "valor_potencial",
             "fecha_primer_contacto", "ultimo_toque", "proximo_paso",
             "fecha_proximo_paso", "client",
         ]
@@ -90,6 +107,7 @@ class DealDatosForm(forms.ModelForm):
             "fecha_primer_contacto": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "ultimo_toque": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "fecha_proximo_paso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "canal": TextoConSugerencias(CANALES),
         }
 
     def __init__(self, *args, **kwargs):
@@ -129,7 +147,7 @@ class ClientForm(forms.ModelForm):
 class ProjectForm(forms.ModelForm):
     """Proyecto con suelo de precio.
 
-    Por debajo de 1.500 € el formulario no se bloquea, pero exige marcar la
+    Por debajo del suelo (350 € sin IVA) el formulario no se bloquea, pero exige marcar la
     excepción y escribir el motivo. Al guardarlo se registra la penalización
     de -250 XP que manda el documento.
     """

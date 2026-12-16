@@ -1,0 +1,26 @@
+{% comment %}
+  Cofre de semana perfecta o de portal (`c`). Sin abrir: boton. Abierto: botin.
+{% endcomment %}
+<section id="cofre-{{ c.pk }}" class="ventana ventana-oro {% if not c.abierto %}latido{% endif %} p-4"
+         style="--rareza: {{ c.rareza_color }}">
+  <p class="ventana-titulo">{{ c.get_origen_display }}</p>
+  {% if c.abierto %}
+    {% include "cazador/_botin.html" %}
+  {% else %}
+    <div class="mt-4 flex items-center gap-4">
+      <svg viewBox="0 0 80 64" class="h-14 w-16 shrink-0" aria-hidden="true">
+        <rect x="6" y="26" width="68" height="34" rx="3" fill="#120c1f" stroke="var(--rareza)" stroke-width="2.5"/>
+        <path d="M6 28 Q40 0 74 28 Z" fill="#1d1430" stroke="var(--rareza)" stroke-width="2.5"/>
+        <rect x="34" y="30" width="12" height="14" rx="2" fill="var(--rareza)"/>
+      </svg>
+      <div class="min-w-0 flex-1">
+        <p class="titular-sistema text-h4" style="color: var(--rareza)">{{ c.rareza_nombre }} o mejor</p>
+        <p class="text-caption text-ink-2">Ganado el {{ c.fecha|date:"j/n" }}. No caduca.</p>
+      </div>
+    </div>
+    <button type="button" class="btn-xp mt-4 w-full" style="--color-xp: var(--rareza)"
+            hx-post="{% url 'cazador:abrir_cofre_pk' c.pk %}" hx-target="#cofre-{{ c.pk }}" hx-swap="outerHTML">
+      Abrir cofre
+    </button>
+  {% endif %}
+</section>

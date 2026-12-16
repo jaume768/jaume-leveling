@@ -1,0 +1,14 @@
+{# Cabecera de un portal en juego (`fila`). #}
+<div class="flex items-center gap-4">
+  <span class="cifra-sistema flex h-14 w-14 shrink-0 items-center justify-center rounded-sm border-2 text-h2
+               {% if fila.portal.dificultad == 'S' %}border-bad text-bad{% elif fila.portal.dificultad == 'A' %}border-warn text-warn{% elif fila.portal.dificultad == 'C' %}border-xp text-xp{% else %}border-ink-3 text-ink-2{% endif %}">{{ fila.portal.dificultad }}</span>
+  <div class="min-w-0 flex-1">
+    <p class="titular-sistema text-h4">{{ fila.portal.titulo }}</p>
+    <p class="text-body-sm text-ink-2">{{ fila.portal.descripcion }}</p>
+    {% if fila.portal.variante != 'NORMAL' or fila.portal.con_llave %}
+      <p class="mt-0.5 text-caption {% if fila.portal.variante == 'ROJO' %}text-bad{% else %}text-warn{% endif %}">
+        {% if fila.portal.variante == 'ROJO' %}Portal rojo{% elif fila.portal.variante == 'DORADO' %}Portal dorado{% endif %}{% if fila.portal.variante != 'NORMAL' and fila.portal.con_llave %} · {% endif %}{% if fila.portal.con_llave %}abierto con llave{% endif %}
+      </p>
+    {% endif %}
+  </div>
+</div>

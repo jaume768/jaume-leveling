@@ -1,0 +1,9 @@
+{# Tarjeta de un portal para elegir (`fila`). #}
+<div class="flex items-center justify-between gap-2">
+  <span class="cifra-sistema text-h3 {% if fila.portal.dificultad == 'S' %}text-bad{% elif fila.portal.dificultad == 'A' %}text-warn{% elif fila.portal.dificultad == 'C' %}text-xp{% else %}text-ink-2{% endif %}">Rango {{ fila.portal.dificultad }}</span>
+  <span class="text-caption text-ink-3">{{ fila.runas }} runa{{ fila.runas|pluralize }} + cofre {{ fila.rareza_nombre|lower }}</span>
+</div>
+{% if fila.portal.variante == 'ROJO' %}<p class="mt-1 text-caption font-semibold text-bad">Portal rojo: objetivo ×1,5, cofre legendario</p>{% elif fila.portal.variante == 'DORADO' %}<p class="mt-1 text-caption font-semibold text-warn">Portal dorado: el cofre sube una rareza</p>{% endif %}
+<p class="mt-1 text-body-sm font-semibold text-ink">{{ fila.portal.titulo }}</p>
+<p class="text-caption text-ink-2">{{ fila.portal.descripcion }}</p>
+<p class="mt-1 text-caption text-ink-3">Llevas {{ fila.actual }}/{{ fila.portal.objetivo }}</p>
